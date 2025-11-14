@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BKD Simulator</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto+Slab:wght@700&display=swap');
+    body { margin:0; font-family:Arial; overflow:hidden; background:#87ceeb; }
+    #loadingScreen, #homeScreen, #characterLoading, #gameOverScreen { position:absolute; top:0; left:0; width:100%; height:100%; display:flex; justify-content:center; align-items:center; flex-direction:column; color:white; text-align:center; }
+    #loadingScreen, #characterLoading { background:#1a1a1a; }
+
+    /* Shiny rainbow text animation for BKD Simulator */
+    #loadingScreen h1 {
+      font-family: 'Press Start 2P', cursive;
+      font-size:5em;
+      background: linear-gradient(270deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #8f00ff);
+      background-size: 1400% 1400%;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: rainbowMove 6s ease infinite, shineEffect 3s ease-in-out infinite;
+      text-shadow: 0 0 20px #fff, 0 0 30px #ff00ff, 0 0 40px #ff00ff;
+    }
+
+    @keyframes rainbowMove {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    @keyframes shineEffect {
+      0%,100% { text-shadow: 0 0 20px #fff, 0 0 30px #ff00ff, 0 0 40px #ff00ff; }
+      50% { text-shadow: 0 0 40px #fff, 0 0 50px #ff00ff, 0 0 60px #ff00ff; }
+    }
+
+    #homeScreen h1, #characterLoading h1 {
+      font-family: 'Roboto Slab', serif;
+      font-size:3em;
+      color: #ffdd00;
+      text-shadow: 2px 2px 10px #000;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%,100% { transform: scale(1); opacity:0.8; }
+      50% { transform: scale(1.1); opacity:1; }
+    }
+
+    .charCard { background:white; color:black; padding:15px; border-radius:15px; margin:10px; cursor:pointer; width:200px; display:flex; flex-direction:column; align-items:center; transition: transform 0.3s; font-family: 'Roboto Slab', serif; }
+    .charCard:hover { transform: scale(1.1); box-shadow: 0 0 20px #ffdd00; }
+    .charCard img { width:100px; height:100px; object-fit:contain; border-radius:10px; }
+    button { padding:12px 25px; font-size:20px; border-radius:10px; border:none; cursor:pointer; margin-top:15px; }
+
+    #gameOverMessage { font-family: 'Roboto Slab', serif; font-weight:700; font-size:2em; color:#ff4444; text-shadow: 2px 2px 10px #000; }
+  </style>
+</head>
+<body>
+
+<div id="loadingScreen">
+  <h1>BKD SIMULATOR</h1>
+</div>
+
+<div id="homeScreen" style="display:none;">
+  <h1>Select your character:</h1>
+  <div class="charCard" onclick="loadCharacter('bkd')">
+    <img src="character1.png" alt="BKD SIR">
+    <br>BKD SIR
+  </div>
+  <div class="charCard" onclick="loadCharacter('pm')">
+    <img src="character2.png" alt="PM SIR">
+    <br>PM SIR
+  </div>
+</div>
+
+<div id="characterLoading" style="display:none;">
+  <h1 id="charTitle"></h1>
+  <img id="charImg" src="" alt="Character Image" style="max-width:300px; max-height:300px; margin-top:20px; border-radius:20px;">
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="gameOverScreen" style="display:none;">
+  <h2 id="gameOverMessage">IF YOU LOU FIJIKS, FIJIKS LOU YOU.</h2>
+  <div id="scoreText"></div>
+  <div id="highScoreText"></div>
+  <button onclick="restartGame()">Try Again</button>
+  <button onclick="quitToHome()">Quit to Home</button>
+</div>
+
+<script>
+const loadingScreen = document.getElementById('loadingScreen');
+const homeScreen = document.getElementById('homeScreen');
+const characterLoading = document.getElementById('characterLoading');
+const charTitle = document.getElementById('charTitle');
+const charImg = document.getElementById('charImg');
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let currentChar = null;
+let pleasantMusic = new Audio("pleasant.mp3"); pleasantMusic.loop = true;
+let jumpSound = new Audio("jump.mp3");
+let crashSound = new Audio("crash.mp3");
+let characterImg = new Image();
+let obstacleImg = new Image(); obstacleImg.src = "obstacle.png";
+let gameRunning = false;
+let obstacles = [];
+let score = 0;
+let highScore = localStorage.getItem("bkdHighScore") || 0;
+let player = { x:150, y:canvas.height/2, width:70, height:70, velocity:0, gravity:0.5, jumpPower:-10 };
+const pmMessages = ["SHEET KYU NAHI LETE?","CORRECTION KAHAN HAIN SIR AAPKE?","SAMAJHNE WALA SAMAJHDAAR HAI","AAP MOORKH HAIN","Logics lagake padho yaar.","Kamal karte ho good nhi le paate ho humse."];
+const bkdMessages = ["If you lou fijik, fijiks lou you","pojitiu or niggatiu?","Isme bhi attempt lagenge kya?","CBSE ke norms nahi maanta hun main"];
+
+setTimeout(()=>{ loadingScreen.style.display='none'; homeScreen.style.display='flex'; },5000);
+
+function loadCharacter(type){
+  currentChar = type;
+  homeScreen.style.display='none';
+  characterLoading.style.display='flex';
+  if(type==='bkd'){
+    charTitle.innerText='CHAD KUMAR DWIWEDI';
+    charImg.src='chad.png';
+  } else {
+    charTitle.innerText='PM SIR';
+    charImg.src='crtn.png';
+  }
+  setTimeout(()=>{
+    characterLoading.style.display='none';
+    startCharacterGame();
+  },2000);
+}
+
+function startCharacterGame(){
+  characterImg = new Image();
+  if(currentChar === 'bkd') characterImg.src='character1.png';
+  else characterImg.src='character2.png';
+  characterImg.onload = ()=>{ startGame(); };
+  if(currentChar==='pm') pleasantMusic.play();
+  else pleasantMusic.pause(); pleasantMusic.currentTime=0;
+}
+
+function spawnObstacle(){ obstacles.push({ x:canvas.width, y:Math.random()*(canvas.height-200)+100, width:100, height:200, counted:false }); }
+let obstacleInterval = setInterval(()=>{ if(gameRunning) spawnObstacle(); },1500);
+
+function update(){
+  if(!gameRunning) return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.font="40px Arial"; ctx.fillStyle="black"; ctx.fillText("Score: " + score, 30, 50);
+  player.velocity += player.gravity; player.y += player.velocity;
+  if(characterImg.complete && characterImg.naturalWidth !== 0) ctx.drawImage(characterImg, player.x, player.y, player.width, player.height);
+  obstacles.forEach(o=>{
+    o.x-=5; ctx.drawImage(obstacleImg,o.x,o.y,o.width,o.height);
+    if(!o.counted && o.x+o.width<player.x){ score++; o.counted=true; }
+    if(player.x<o.x+o.width && player.x+player.width>o.x && player.y<o.y+o.height && player.y+player.height>o.y){ endGame(); }
+  });
+  if(player.y<=0 || player.y+player.height>=canvas.height){ endGame(); }
+  requestAnimationFrame(update);
+}
+
+function startGame(){ score=0; obstacles=[]; player.y=canvas.height/2; player.velocity=0; gameRunning=true; update(); }
+
+function endGame(){
+  gameRunning=false;
+  if(currentChar === "bkd"){ crashSound.play(); }
+  if(currentChar === "pm"){ pleasantMusic.pause(); pleasantMusic.currentTime=0; }
+  if(score>highScore){ highScore=score; localStorage.setItem("bkdHighScore",highScore); }
+  document.getElementById("scoreText").innerText="Score: "+score;
+  document.getElementById("highScoreText").innerText="High Score: "+highScore;
+  const msgElem = document.getElementById("gameOverMessage");
+  let msg = currentChar==='pm' ? pmMessages[Math.floor(Math.random()*pmMessages.length)] : bkdMessages[Math.floor(Math.random()*bkdMessages.length)];
+  msgElem.innerHTML = `<b style='font-family:\'Roboto Slab\', serif; color:#ff4444; text-shadow:2px 2px 10px #000;'>${msg}</b>`;
+  document.getElementById("gameOverScreen").style.display="flex";
+}
+
+function restartGame(){ document.getElementById("gameOverScreen").style.display="none"; player.velocity=0; player.y=canvas.height/2; score=0; obstacles=[]; if(currentChar==='pm'){ pleasantMusic.play(); } gameRunning=true; update(); }
+function quitToHome(){ gameRunning=false; pleasantMusic.pause(); pleasantMusic.currentTime=0; document.getElementById("gameOverScreen").style.display="none"; homeScreen.style.display='flex'; }
+window.addEventListener("keydown",e=>{ if(e.code==="Space" && gameRunning){ player.velocity=player.jumpPower; if(currentChar==="bkd"){ jumpSound.currentTime=0; jumpSound.play(); }}});
+window.addEventListener("touchstart",()=>{ if(gameRunning){ player.velocity=player.jumpPower; if(currentChar==="bkd"){ jumpSound.currentTime=0; jumpSound.play(); }}});
+</script>
+</body>
+</html>
